@@ -1,207 +1,129 @@
 # Bericht Generator (Backend)
 
-Bericht Generator Backend is a high-performance FastAPI-based API service that powers the comprehensive report generation system. Built with modern Python 3.12+ and utilizing advanced AI technologies, it provides speech-to-text transcription, intelligent title generation, email services, and comprehensive logging capabilities. This repository contains only the backend API; the frontend is available separately.
+Bericht Generator Backend is the FastAPI service behind the report generator. It transcribes recorded complaints (Whisper), generates concise complaint titles (LLM) and emails the exported Word report. The frontend is available at [DCC-BS/bericht-frontend](https://github.com/DCC-BS/bericht-frontend).
 
 [![Build status](https://img.shields.io/github/actions/workflow/status/DCC-BS/bericht-backend/main.yml?branch=main)](https://github.com/DCC-BS/bericht-backend/actions/workflows/main.yml?query=branch%3Amain)
-[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.15](https://img.shields.io/badge/python-3.15-blue.svg)](https://www.python.org/downloads/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+
+---
+
+<p align="center">
+  <a href="https://dcc-bs.github.io/documentation/">DCC Documentation & Guidelines</a> | <a href="https://www.bs.ch/daten/databs/dcc">DCC Website</a>
+</p>
+
+---
 
 ## Features
 
-- **Speech-to-Text**: High-quality audio transcription using Whisper API integration
-- **AI-Powered Title Generation**: Intelligent title generation using LLM (Qwen3) models
-- **Email Services**: Automated email sending with document attachments
-- **Comprehensive Logging**: Structured logging with in-memory storage and REST API access
-- **RESTful API**: Well-documented FastAPI endpoints with automatic OpenAPI documentation
-- **Production Ready**: Docker support with multi-stage builds and SSL/TLS security
-- **Type Safety**: Full type annotations compatible with Python 3.12+
-- **Async Architecture**: Non-blocking asynchronous operations for optimal performance
+- **Speech-to-Text**: Transcribes complaint recordings with a Whisper API
+- **Title Generation**: Generates a concise title in the language of the complaint (pydantic-ai agent)
+- **Email Export**: Sends the exported Word report via SMTP
+- **Health Probes**: `/health/liveness`, `/health/readiness` (checks LLM and Whisper) and `/health/startup`
+- **Structured Logging & Usage Tracking**: via [dcc-backend-common](https://github.com/DCC-BS/dcc-backend-common)
 
 ## Technology Stack
 
-- **Framework**: [FastAPI](https://fastapi.tiangolo.com/) with async/await support
-- **AI/ML**: [LLM Facade](https://pypi.org/project/llm-facade/) with Qwen3 integration
-- **Speech Processing**: OpenAI Whisper API for audio transcription
-- **HTTP Client**: aiohttp for efficient async HTTP operations
-- **Logging**: Structlog for structured logging with JSON output
-- **Package Manager**: [uv](https://docs.astral.sh/uv/) for fast dependency management
-- **Code Quality**: Ruff for linting and formatting, Pre-commit hooks
-- **Testing**: pytest with coverage reporting
-- **Documentation**: MkDocs with Material theme
+- **Framework**: [FastAPI](https://fastapi.tiangolo.com/)
+- **LLM**: [pydantic-ai](https://ai.pydantic.dev/) agents via `dcc-backend-common` (OpenAI-compatible vLLM)
+- **Dependency Injection**: [dependency-injector](https://python-dependency-injector.ets-labs.org/)
+- **Toolchain**: [mise](https://mise.jdx.dev/) · [uv](https://docs.astral.sh/uv/) · [varlock](https://varlock.dev/) (env validation & secrets)
+- **Code Quality**: [Ruff](https://docs.astral.sh/ruff/), [ty](https://github.com/astral-sh/ty), pre-commit, pytest
 
 ## API Endpoints
 
-### Core Services
+| Method | Path     | Description                                      |
+| ------ | -------- | ------------------------------------------------ |
+| POST   | `/stt`   | Transcribe an audio file (`audio_file`)          |
+| POST   | `/title` | Generate a title for `{ "text": "..." }`         |
+| POST   | `/send`  | Email a Word report (`to_email`, `subject`, `email_body`, `file`, `file_name`) |
+| GET    | `/docs`  | Interactive API documentation (Swagger UI)       |
 
-- `POST /stt` - Speech-to-text transcription from audio files
-- `POST /title` - Generate intelligent titles from text content
-- `POST /send` - Send emails with document attachments
-
-### Documentation
-
-- `/docs` - Interactive API documentation (Swagger UI)
-- `/redoc` - Alternative API documentation (ReDoc)
+Requests may carry an `X-Client-Id` header; it is pseudonymized (HMAC) in the usage logs.
 
 ## Setup
 
-### Environment Configuration
+### Prerequisites
 
-Create a `.env` file in the project root with the required environment variables:
-
-```bash
-# Whisper API Configuration
-WHISPER_API=http://localhost:3000
-
-# LLM Configuration
-LLM_API=http://localhost:50002/v1
-LLM_MODEL="Qwen/Qwen3-32B-AWQ"
-LLM_API_KEY=your_api_key_here
-```
-
-### Pre-requisites
-
-- Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
-- Python 3.12 or higher
+- [mise](https://mise.jdx.dev/getting-started.html)
+- Access to the `DCC-KI` vault in [Proton Pass](https://proton.me/pass) for dev secrets (`mise run pass-login`)
 
 ### Installation
 
-1. **Create venv with uv and install dependencies:**
 ```bash
-uv sync
+mise trust && mise install
 ```
 
-1. **Start the development server:**
-```
-./run.sh
-```
-or directly with uv:
-```bash
-uv run fastapi dev src/bericht_backend/app.py
-```
+`mise install` installs the pinned toolchain (uv, varlock, pass-cli), creates the virtual environment (Python version from `requires-python`) and installs the pre-commit hooks.
 
-The API will be available at `http://localhost:8000` with interactive documentation at `http://localhost:8000/docs`.
+### Environment Configuration
+
+Environment variables are declared and validated with varlock in [`.env.schema`](.env.schema). Every variable has a sensible default for local development (`APP_MODE=dev`); dev secrets are pulled from Proton Pass ([`.env.dev.schema`](.env.dev.schema)). To override a value locally, create a `.env` file (git-ignored).
+
+| Variable | Description |
+| -------- | ----------- |
+| `APP_MODE` | `dev`, `ci`, `build` or `prod` – controls validation and defaults |
+| `CLIENT_URL` | Frontend URL (CORS origin) |
+| `LLM_URL`, `LLM_HEALTH_CHECK_URL`, `LLM_MODEL`, `LLM_API_KEY` | OpenAI-compatible LLM API |
+| `WHISPER_URL`, `WHISPER_HEALTH_CHECK_URL` | Whisper API |
+| `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` | Mail delivery |
+| `HMAC_SECRET` | Pseudonymizes client ids in usage logs (`openssl rand 32 \| base64`) |
+| `MAX_UPLOAD_SIZE_MB` | Upload limit for audio and attachments |
+
+Check the current configuration with `mise run env-check`.
 
 ## Development
 
-### Running the Application
-
-For development with auto-reload:
-
 ```bash
-uv run fastapi dev src/bericht_backend/app.py
+mise run docker:up   # start vLLM and faster-whisper (needs NVIDIA GPUs)
+mise run dev         # FastAPI dev server with auto-reload on http://localhost:8000
 ```
 
-For production:
+The interactive documentation is available at `http://localhost:8000/docs`.
 
-```bash
-uv run fastapi run src/bericht_backend/app.py
-```
+### Tasks
 
-### Frontend Integration
+| Task | Description |
+| ---- | ----------- |
+| `mise run dev` | Dev server with auto-reload |
+| `mise run run` | Production server (uvicorn) |
+| `mise run check` | Lockfile check, format, lint (fix), type-check, `varlock scan` |
+| `mise run test:unit` | Unit tests |
+| `mise run ci` | All CI checks without modifying files |
+| `mise run docker:up` / `docker:down` / `docker:logs` | Manage the LLM and Whisper containers |
 
-This backend is designed to work with the [Bericht Frontend](https://github.com/DCC-BS/bericht-frontend) application.
-Ensure both services are running and properly configured to communicate with each other.
-
-The frontend should be configured to point to this backend's URL in its environment configuration.
-
-## Code Quality
-
-### Code Formatting and Linting
-
-Format and lint code with Ruff:
-
-```bash
-# Check code quality
-uv run ruff check
-
-# Fix auto-fixable issues
-uv run ruff check --fix
-
-# Format code
-uv run ruff format
-```
-
-### Type Checking
-
-Run type checking with basedpyright:
-
-```bash
-uv run basedpyright
-```
+Run `mise tasks` for the full list.
 
 ## Docker Deployment
 
-### Production Deployment
-
-The application includes a multi-stage Dockerfile:
+The Dockerfile builds on the shared [`dcc-docker-images/mise`](https://github.com/DCC-BS/dcc-docker-images) base image and ships a minimal runtime (Python + varlock) as a non-root user. varlock validates the environment on start-up (`APP_MODE=prod`).
 
 ```bash
-# Build the Docker image
 docker build -t bericht-backend .
-
-# Run the container
 docker run -p 8000:8000 \
-  -e WHISPER_API=http://your-whisper-service:3000 \
-  -e QWEN_BASE_URL=http://your-llm-service:11434 \
+  -e PORT=8000 \
+  -e CLIENT_URL=https://bericht.example.ch \
+  -e LLM_URL=http://llm:8000/v1 -e LLM_HEALTH_CHECK_URL=http://llm:8000/health \
+  -e LLM_MODEL=Gemma/Gemma-4-31B -e LLM_API_KEY=... \
+  -e WHISPER_URL=http://whisper:50001/v1 -e WHISPER_HEALTH_CHECK_URL=http://whisper:50001/readyz \
+  -e HMAC_SECRET=... \
   bericht-backend
 ```
 
-### Docker Compose
-
-For local development with dependencies:
-
-```bash
-docker-compose up -d
-```
-
-This will start any required services defined in `docker-compose.yml`.
+Images are published to GHCR via the `Build and Publish Docker Image` workflow.
 
 ## Project Architecture
 
 ```
 src/bericht_backend/
-├── app.py                 # FastAPI application and route definitions
-├── config.py              # Configuration management and environment variables
-├── models/                # Pydantic models for request/response schemas
-│   ├── generate_title_input.py
-│   ├── generate_title_response.py
-│   ├── log_response.py
-│   ├── response_format.py
-│   └── transcription_response.py
-├── services/              # Business logic and external service integrations
-│   ├── mail_services.py
-│   ├── title_generation_service.py
-│   └── whisper_services.py
-├── utils/                 # Utility functions and helpers
-│   └── logger.py
-└── stubs/                 # Type stubs for external libraries
-```
-
-## API Usage Examples
-
-### Speech-to-Text Transcription
-
-```bash
-curl -X POST "http://localhost:8000/stt" \
-  -F "audio_file=@recording.wav"
-```
-
-### Generate Title
-
-```bash
-curl -X POST "http://localhost:8000/title" \
-  -H "Content-Type: application/json" \
-  -d '{"text": "This is a complaint about noise pollution in the neighborhood..."}'
-```
-
-### Send Email
-
-```bash
-curl -X POST "http://localhost:8000/send" \
-  -F "to_email=recipient@example.com" \
-  -F "subject=Report Document" \
-  -F "email_body=Please find the attached report." \
-  -F "file=@report.docx"
+├── app.py            # FastAPI application factory
+├── container.py      # Dependency injection container
+├── agents/           # pydantic-ai agents (title generation)
+├── models/           # Pydantic request/response models
+├── routes/           # API routers (stt, title, send)
+├── services/         # Whisper client, mail delivery
+└── utils/            # App configuration
+tests/                # pytest unit tests
 ```
 
 ## License
@@ -212,5 +134,5 @@ curl -X POST "http://localhost:8000/send" \
 
 <a href="https://www.bs.ch/schwerpunkte/daten/databs/schwerpunkte/datenwissenschaften-und-ki"><img src="https://github.com/DCC-BS/.github/blob/main/_imgs/databs_log.png?raw=true" alt="DCC Logo" width="200" /></a>
 
-**Datenwissenschaften und KI**  
+**Datenwissenschaften und KI**
 Developed with ❤️ by DCC - Data Competence Center
