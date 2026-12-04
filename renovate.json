@@ -1,102 +1,59 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "lockFileMaintenance": {
-    "enabled": true
-  },
+  "automerge": false,
   "dependencyDashboard": true,
   "extends": [
     "config:recommended"
   ],
-  "forkProcessing": "enabled",
-  "labels": [
-    "renovate"
-  ],
+  "ignoreTests": true,
   "internalChecksFilter": "strict",
-  "minimumReleaseAge": "14 days",
+  "lockFileMaintenance": {
+    "enabled": false
+  },
+  "minimumReleaseAge": "7 days",
   "packageRules": [
     {
-      "automerge": true,
-      "matchCurrentVersion": "!/^0/",
+      "groupName": "all non-major dependencies",
+      "groupSlug": "all-non-major",
       "matchUpdateTypes": [
         "minor",
-        "patch"
+        "patch",
+        "pin",
+        "digest",
+        "lockFileMaintenance"
       ]
     },
     {
-      "automerge": false,
-      "groupName": "python-dependencies",
-      "labels": [
-        "dependencies",
-        "python"
-      ],
-      "matchDepTypes": [
-        "dependencies",
-        "optionalDependencies",
-        "peerDependencies",
-        "devDependencies"
-      ],
-      "matchFileNames": [
-        "pyproject.toml"
+      "groupName": "all major dependencies",
+      "groupSlug": "all-major",
+      "matchUpdateTypes": [
+        "major"
       ]
     },
     {
-      "automerge": true,
-      "groupName": "python-dev-tools",
-      "labels": [
-        "dev-dependencies",
-        "python"
-      ],
-      "matchDepTypes": [
-        "devDependencies"
-      ],
+      "description": "Updates that need a human (DCC dependency routine hold_majors; 0.x minors count as major) get their own PR",
+      "groupName": "held dependencies",
+      "groupSlug": "held",
       "matchPackageNames": [
-        "ruff",
-        "mkdocs",
-        "mkdocs-material"
+        "vllm/vllm-openai"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
       ]
     },
     {
-      "automerge": true,
-      "groupName": "python-dev-tools",
-      "labels": [
-        "dev-dependencies",
-        "python"
-      ],
-      "matchDepTypes": [
-        "dependencies",
-        "optionalDependencies",
-        "devDependencies"
-      ],
-      "matchPackageNames": [
-        "uv"
-      ]
-    },
-    {
-      "automerge": true,
-      "groupName": "devcontainer",
-      "labels": [
-        "devcontainer"
-      ],
-      "matchFileNames": [
-        ".devcontainer/devcontainer.json"
-      ]
-    },
-    {
-      "automerge": true,
-      "groupName": "docker-python-version",
-      "labels": [
-        "docker",
-        "python"
-      ],
-      "matchFileNames": [
-        "Dockerfile"
-      ],
+      "description": "Python runtime bumps need wheels for every compiled dependency , so they get their own PR",
+      "groupName": "held dependencies",
+      "groupSlug": "held",
       "matchPackageNames": [
         "python"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
       ]
     }
   ],
-  "platformAutomerge": true,
-  "prCreation": "immediate",
-  "timezone": "Europe/Zurich"
+  "prConcurrentLimit": 2
 }
