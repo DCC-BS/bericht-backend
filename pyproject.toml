@@ -15,7 +15,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "dcc-backend-common[fastapi,pydantic-ai]==0.1.25",
+    "dcc-backend-common[fastapi,pydantic-ai]==0.1.26",
     "dependency-injector>=4.48.3",
     "fastapi[standard]>=0.136.0",
     "httpx>=0.28,<1",
