@@ -16,7 +16,7 @@ permissions:
 
 jobs:
     backend-ci:
-        uses: DCC-BS/ci-workflows/.github/workflows/ci.yml@1e0e720b0f5ffbd5101f0bfa8e1d0e2996117a45 # v10.0.7
+        uses: DCC-BS/ci-workflows/.github/workflows/ci.yml@b6c9846f65bc8c1bf5b5e847c09b34f4fea36d1c # v10.0.9
         permissions:
             contents: read
             pull-requests: write
